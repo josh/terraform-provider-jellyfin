@@ -63,5 +63,5 @@ func (p *jellyfinProvider) DataSources(_ context.Context) []func() datasource.Da
 }
 
 func (p *jellyfinProvider) Resources(_ context.Context) []func() resource.Resource {
-	return []func() resource.Resource{newAPIKeyResource, newConfigurationResource, newLibraryResource, newPluginConfigurationResource, newUserResource}
+	return []func() resource.Resource{newAPIKeyResource, newConfigurationResource, newLibraryResource, newPluginConfigurationResource, newPluginResource, newUserResource}
 }

@@ -35,6 +35,19 @@ resource "jellyfin_plugin_configuration" "tmdb" {
   }
 }
 
+resource "jellyfin_configuration" "plugin_repositories" {
+  values = {
+    PluginRepositories = [
+      { Name = "Jellyfin Stable", Url = "https://repo.jellyfin.org/files/plugin/manifest.json", Enabled = true },
+    ]
+  }
+}
+
+resource "jellyfin_plugin" "trakt" {
+  name       = "Trakt"
+  depends_on = [jellyfin_configuration.plugin_repositories]
+}
+
 resource "jellyfin_library" "movies" {
   name            = "Movies"
   collection_type = "movies"
@@ -65,6 +78,8 @@ output "automation_token" {
 The provider signs in with `username` and `password` when they're set. Otherwise it uses `api_key`.
 
 `values`, `library_options` and `policy` take plain objects using Jellyfin's own setting names. They're partial: on write they're merged key by key over what the server currently holds, and on read only those keys are compared. Settings you don't mention stay as Jellyfin has them. A sensitive value, like `TmdbApiKey` above, stays hidden in plans on its own without hiding the rest of the object.
+
+`jellyfin_plugin` installs a plugin from the server's configured repositories, which are part of its system configuration as `PluginRepositories`. A plugin that's already installed is adopted as-is. Jellyfin only activates installs and removals after a restart, so each change restarts the server and waits for it to come back, one plugin at a time. Without `version`, the newest compatible version is installed and later updates from Jellyfin's own "Update Plugins" task aren't treated as drift. Set `version` to pin one. Plugins bundled with the server can't be managed this way.
 
 `jellyfin_configuration` without a `key` manages `/System/Configuration`, and with a `key` it manages that named section. Destroying a `jellyfin_configuration` or `jellyfin_plugin_configuration` only removes it from state. Destroying a library, user or API key deletes it from the server.
 

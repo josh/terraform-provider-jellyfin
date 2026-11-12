@@ -78,21 +78,6 @@ func project(live map[string]any, values types.Dynamic) (types.Dynamic, error) {
 	return basetypes.NewDynamicValue(obj), nil
 }
 
-func dynamicFromJSONString(s *string) (types.Dynamic, error) {
-	if s == nil {
-		return types.DynamicNull(), nil
-	}
-	var v any
-	if err := json.Unmarshal([]byte(*s), &v); err != nil {
-		return types.DynamicNull(), err
-	}
-	out, err := fromJSON(v)
-	if err != nil {
-		return types.DynamicNull(), err
-	}
-	return basetypes.NewDynamicValue(out), nil
-}
-
 func objectToJSON(values types.Dynamic) (map[string]any, error) {
 	v, err := toJSON(values)
 	if err != nil {

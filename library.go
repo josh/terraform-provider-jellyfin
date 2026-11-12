@@ -57,47 +57,6 @@ func (r *libraryResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 	}
 }
 
-func (r *libraryResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: {
-			PriorSchema: &schema.Schema{
-				Attributes: map[string]schema.Attribute{
-					"id":              schema.StringAttribute{Computed: true},
-					"name":            schema.StringAttribute{Required: true},
-					"collection_type": schema.StringAttribute{Required: true},
-					"paths":           schema.ListAttribute{Required: true, ElementType: types.StringType},
-					"library_options": schema.StringAttribute{Optional: true},
-				},
-			},
-			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
-				var prior struct {
-					ID             types.String `tfsdk:"id"`
-					Name           types.String `tfsdk:"name"`
-					CollectionType types.String `tfsdk:"collection_type"`
-					Paths          []string     `tfsdk:"paths"`
-					LibraryOptions *string      `tfsdk:"library_options"`
-				}
-				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
-				if resp.Diagnostics.HasError() {
-					return
-				}
-				options, err := dynamicFromJSONString(prior.LibraryOptions)
-				if err != nil {
-					resp.Diagnostics.AddError("Upgrading Jellyfin library state", err.Error())
-					return
-				}
-				resp.Diagnostics.Append(resp.State.Set(ctx, &libraryModel{
-					ID:             prior.ID,
-					Name:           prior.Name,
-					CollectionType: prior.CollectionType,
-					Paths:          prior.Paths,
-					LibraryOptions: options,
-				})...)
-			},
-		},
-	}
-}
-
 func (r *libraryResource) Configure(_ context.Context, req resource.ConfigureRequest, _ *resource.ConfigureResponse) {
 	if req.ProviderData != nil {
 		r.client = req.ProviderData.(*client)

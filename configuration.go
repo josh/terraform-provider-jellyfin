@@ -43,37 +43,6 @@ func (r *configurationResource) Schema(_ context.Context, _ resource.SchemaReque
 	}
 }
 
-func (r *configurationResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: {
-			PriorSchema: &schema.Schema{
-				Attributes: map[string]schema.Attribute{
-					"id":     schema.StringAttribute{Computed: true},
-					"key":    schema.StringAttribute{Optional: true},
-					"values": schema.StringAttribute{Required: true},
-				},
-			},
-			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
-				var prior struct {
-					ID     types.String `tfsdk:"id"`
-					Key    types.String `tfsdk:"key"`
-					Values *string      `tfsdk:"values"`
-				}
-				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
-				if resp.Diagnostics.HasError() {
-					return
-				}
-				values, err := dynamicFromJSONString(prior.Values)
-				if err != nil {
-					resp.Diagnostics.AddError("Upgrading Jellyfin configuration state", err.Error())
-					return
-				}
-				resp.Diagnostics.Append(resp.State.Set(ctx, &configurationModel{ID: prior.ID, Key: prior.Key, Values: values})...)
-			},
-		},
-	}
-}
-
 func (r *configurationResource) Configure(_ context.Context, req resource.ConfigureRequest, _ *resource.ConfigureResponse) {
 	if req.ProviderData != nil {
 		r.client = req.ProviderData.(*client)

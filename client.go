@@ -71,7 +71,7 @@ func (c *client) attempt(ctx context.Context, method, u string, payload []byte, 
 	if err != nil {
 		return false, err
 	}
-	req.Header.Set("Authorization", `MediaBrowser Client="tofu", Device="tofu", DeviceId="tofu", Version="0.1.0", Token="`+c.apiKey+`"`)
+	req.Header.Set("Authorization", `MediaBrowser Client="tofu", Device="tofu", DeviceId="tofu", Version="0.2.0", Token="`+c.apiKey+`"`)
 	req.Header.Set("Accept", "application/json")
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")

@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -21,11 +20,11 @@ type libraryResource struct {
 }
 
 type libraryModel struct {
-	ID             types.String         `tfsdk:"id"`
-	Name           types.String         `tfsdk:"name"`
-	CollectionType types.String         `tfsdk:"collection_type"`
-	Paths          []string             `tfsdk:"paths"`
-	LibraryOptions jsontypes.Normalized `tfsdk:"library_options"`
+	ID             types.String  `tfsdk:"id"`
+	Name           types.String  `tfsdk:"name"`
+	CollectionType types.String  `tfsdk:"collection_type"`
+	Paths          []string      `tfsdk:"paths"`
+	LibraryOptions types.Dynamic `tfsdk:"library_options"`
 }
 
 type virtualFolder struct {
@@ -47,12 +46,54 @@ func (r *libraryResource) Metadata(_ context.Context, req resource.MetadataReque
 func (r *libraryResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version: 1,
 		Attributes: map[string]schema.Attribute{
 			"id":              schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"name":            schema.StringAttribute{Required: true, PlanModifiers: replace},
 			"collection_type": schema.StringAttribute{Required: true, PlanModifiers: replace},
 			"paths":           schema.ListAttribute{Required: true, ElementType: types.StringType},
-			"library_options": schema.StringAttribute{Optional: true, CustomType: jsontypes.NormalizedType{}},
+			"library_options": schema.DynamicAttribute{Optional: true},
+		},
+	}
+}
+
+func (r *libraryResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &schema.Schema{
+				Attributes: map[string]schema.Attribute{
+					"id":              schema.StringAttribute{Computed: true},
+					"name":            schema.StringAttribute{Required: true},
+					"collection_type": schema.StringAttribute{Required: true},
+					"paths":           schema.ListAttribute{Required: true, ElementType: types.StringType},
+					"library_options": schema.StringAttribute{Optional: true},
+				},
+			},
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				var prior struct {
+					ID             types.String `tfsdk:"id"`
+					Name           types.String `tfsdk:"name"`
+					CollectionType types.String `tfsdk:"collection_type"`
+					Paths          []string     `tfsdk:"paths"`
+					LibraryOptions *string      `tfsdk:"library_options"`
+				}
+				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+				if resp.Diagnostics.HasError() {
+					return
+				}
+				options, err := dynamicFromJSONString(prior.LibraryOptions)
+				if err != nil {
+					resp.Diagnostics.AddError("Upgrading Jellyfin library state", err.Error())
+					return
+				}
+				resp.Diagnostics.Append(resp.State.Set(ctx, &libraryModel{
+					ID:             prior.ID,
+					Name:           prior.Name,
+					CollectionType: prior.CollectionType,
+					Paths:          prior.Paths,
+					LibraryOptions: options,
+				})...)
+			},
 		},
 	}
 }
@@ -102,7 +143,7 @@ func (r *libraryResource) Read(ctx context.Context, req resource.ReadRequest, re
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	var options jsontypes.Normalized
+	var options types.Dynamic
 	if err == nil {
 		options, err = project(folder.LibraryOptions, state.LibraryOptions)
 	}

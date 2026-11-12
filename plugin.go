@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -21,9 +20,9 @@ type pluginConfigurationResource struct {
 }
 
 type pluginConfigurationModel struct {
-	ID     types.String         `tfsdk:"id"`
-	Name   types.String         `tfsdk:"name"`
-	Values jsontypes.Normalized `tfsdk:"values"`
+	ID     types.String  `tfsdk:"id"`
+	Name   types.String  `tfsdk:"name"`
+	Values types.Dynamic `tfsdk:"values"`
 }
 
 type pluginInfo struct {
@@ -41,10 +40,42 @@ func (r *pluginConfigurationResource) Metadata(_ context.Context, req resource.M
 
 func (r *pluginConfigurationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version: 1,
 		Attributes: map[string]schema.Attribute{
 			"id":     schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"name":   schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"values": schema.StringAttribute{Required: true, CustomType: jsontypes.NormalizedType{}},
+			"values": schema.DynamicAttribute{Required: true},
+		},
+	}
+}
+
+func (r *pluginConfigurationResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &schema.Schema{
+				Attributes: map[string]schema.Attribute{
+					"id":     schema.StringAttribute{Computed: true},
+					"name":   schema.StringAttribute{Required: true},
+					"values": schema.StringAttribute{Required: true},
+				},
+			},
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				var prior struct {
+					ID     types.String `tfsdk:"id"`
+					Name   types.String `tfsdk:"name"`
+					Values *string      `tfsdk:"values"`
+				}
+				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+				if resp.Diagnostics.HasError() {
+					return
+				}
+				values, err := dynamicFromJSONString(prior.Values)
+				if err != nil {
+					resp.Diagnostics.AddError("Upgrading Jellyfin plugin configuration state", err.Error())
+					return
+				}
+				resp.Diagnostics.Append(resp.State.Set(ctx, &pluginConfigurationModel{ID: prior.ID, Name: prior.Name, Values: values})...)
+			},
 		},
 	}
 }

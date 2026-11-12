@@ -2,10 +2,7 @@ module github.com/josh/terraform-provider-jellyfin
 
 go 1.26
 
-require (
-	github.com/hashicorp/terraform-plugin-framework v1.19.0
-	github.com/hashicorp/terraform-plugin-framework-jsontypes v0.2.0
-)
+require github.com/hashicorp/terraform-plugin-framework v1.19.0
 
 require (
 	github.com/fatih/color v1.18.0 // indirect

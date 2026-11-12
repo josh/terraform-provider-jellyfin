@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/url"
 
-	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -20,9 +19,9 @@ type configurationResource struct {
 }
 
 type configurationModel struct {
-	ID     types.String         `tfsdk:"id"`
-	Key    types.String         `tfsdk:"key"`
-	Values jsontypes.Normalized `tfsdk:"values"`
+	ID     types.String  `tfsdk:"id"`
+	Key    types.String  `tfsdk:"key"`
+	Values types.Dynamic `tfsdk:"values"`
 }
 
 func newConfigurationResource() resource.Resource {
@@ -35,10 +34,42 @@ func (r *configurationResource) Metadata(_ context.Context, req resource.Metadat
 
 func (r *configurationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version: 1,
 		Attributes: map[string]schema.Attribute{
 			"id":     schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"key":    schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"values": schema.StringAttribute{Required: true, CustomType: jsontypes.NormalizedType{}},
+			"values": schema.DynamicAttribute{Required: true},
+		},
+	}
+}
+
+func (r *configurationResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &schema.Schema{
+				Attributes: map[string]schema.Attribute{
+					"id":     schema.StringAttribute{Computed: true},
+					"key":    schema.StringAttribute{Optional: true},
+					"values": schema.StringAttribute{Required: true},
+				},
+			},
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				var prior struct {
+					ID     types.String `tfsdk:"id"`
+					Key    types.String `tfsdk:"key"`
+					Values *string      `tfsdk:"values"`
+				}
+				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+				if resp.Diagnostics.HasError() {
+					return
+				}
+				values, err := dynamicFromJSONString(prior.Values)
+				if err != nil {
+					resp.Diagnostics.AddError("Upgrading Jellyfin configuration state", err.Error())
+					return
+				}
+				resp.Diagnostics.Append(resp.State.Set(ctx, &configurationModel{ID: prior.ID, Key: prior.Key, Values: values})...)
+			},
 		},
 	}
 }
